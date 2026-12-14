@@ -273,6 +273,7 @@ function Game({ op, numbers, min, max, mode, retry, onDone, onQuit }) {
   const statsRef = useRef({ asked: 0, right: 0, missed: [] });
   const doneRef = useRef(false);
   const timersRef = useRef([]);
+  const voiceRef = useRef(null);
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
 
@@ -307,12 +308,14 @@ function Game({ op, numbers, min, max, mode, retry, onDone, onQuit }) {
     if (mode === 'choice') setChoices(makeChoices(next));
     setInput('');
     setFeedback(null);
+    voiceRef.current?.consume();
     lockRef.current = false;
   };
 
   const submit = (value) => {
     if (lockRef.current || doneRef.current) return;
     lockRef.current = true;
+    voiceRef.current?.consume();
     const p = problemRef.current;
     const ok = value === p.answer;
     const s = statsRef.current;
@@ -349,7 +352,7 @@ function Game({ op, numbers, min, max, mode, retry, onDone, onQuit }) {
   // Voice (web only)
   useEffect(() => {
     if (!voiceOn) return;
-    const stop = startListening((num, isFinal) => {
+    const voice = startListening((num, isFinal) => {
       if (lockRef.current) return;
       const answer = problemRef.current.answer;
       if (num === answer) {
@@ -362,7 +365,11 @@ function Game({ op, numbers, min, max, mode, retry, onDone, onQuit }) {
         setInput(String(num));
       }
     }, setVoiceState);
-    return stop;
+    voiceRef.current = voice;
+    return () => {
+      voice.stop();
+      voiceRef.current = null;
+    };
   }, [voiceOn]);
 
   const showVoice = voiceSupported();

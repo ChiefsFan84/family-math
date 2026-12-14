@@ -67,18 +67,29 @@ export function parseNumber(text) {
 }
 
 // Listens until stop() is called. Calls onHeard(number, isFinal).
+// Returns { stop, consume }. Call consume() after an answer is used, so the
+// words already heard are not counted again on the next problem.
+// (Safari keeps adding to one long transcript, so we count words instead of
+// trusting result numbers.)
 export function startListening(onHeard, onState) {
   const Rec = getRecognizer();
-  if (!Rec) return () => {};
+  if (!Rec) return { stop: () => {}, consume: () => {} };
   let active = true;
+  let words = []; // every word heard in this listening session
+  let usedWords = 0; // how many of those words are already used up
   const rec = new Rec();
   rec.lang = 'en-US';
   rec.continuous = true;
   rec.interimResults = true;
   rec.onresult = (e) => {
-    const r = e.results[e.results.length - 1];
-    const num = parseNumber(r[0].transcript);
-    if (num !== null) onHeard(num, r.isFinal);
+    let full = '';
+    for (let i = 0; i < e.results.length; i++) full += ' ' + e.results[i][0].transcript;
+    words = full.trim().split(/\s+/).filter(Boolean);
+    const fresh = words.slice(usedWords).join(' ');
+    if (!fresh) return;
+    const num = parseNumber(fresh);
+    const last = e.results[e.results.length - 1];
+    if (num !== null) onHeard(num, last.isFinal);
   };
   rec.onerror = (e) => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -87,7 +98,9 @@ export function startListening(onHeard, onState) {
     }
   };
   rec.onend = () => {
-    // Browsers stop listening after a pause, so start again.
+    // Browsers stop listening after a pause, so start again with a clean slate.
+    words = [];
+    usedWords = 0;
     if (active) {
       try { rec.start(); } catch (_) {}
     } else {
@@ -95,8 +108,13 @@ export function startListening(onHeard, onState) {
     }
   };
   try { rec.start(); onState && onState('on'); } catch (_) { onState && onState('blocked'); }
-  return () => {
-    active = false;
-    try { rec.stop(); } catch (_) {}
+  return {
+    stop: () => {
+      active = false;
+      try { rec.stop(); } catch (_) {}
+    },
+    consume: () => {
+      usedWords = words.length;
+    },
   };
 }
