@@ -41,18 +41,32 @@ function drawFact(op, numbers, min, max) {
 function buildOne(op, numbers, min, max) {
   const [n, k] = drawFact(op, numbers, min, max);
   const flip = Math.random() < 0.5;
+  const base = { op, n, k };
   switch (op) {
     case 'add':
-      return flip ? { text: `${k} + ${n}`, answer: n + k, n } : { text: `${n} + ${k}`, answer: n + k, n };
+      return { ...base, text: flip ? `${k} + ${n}` : `${n} + ${k}`, answer: n + k };
     case 'sub':
       // Never goes below zero: (n + k) - n = k
-      return { text: `${n + k} − ${n}`, answer: k, n };
+      return { ...base, text: `${n + k} − ${n}`, answer: k };
     case 'mul':
-      return flip ? { text: `${k} × ${n}`, answer: n * k, n } : { text: `${n} × ${k}`, answer: n * k, n };
+      return { ...base, text: flip ? `${k} × ${n}` : `${n} × ${k}`, answer: n * k };
     case 'div':
     default:
-      return { text: `${n * k} ÷ ${n}`, answer: k, n };
+      return { ...base, text: `${n * k} ÷ ${n}`, answer: k };
   }
+}
+
+// How the problem is read out loud in Listen mode.
+export function spokenText(p) {
+  return p.text.replace('+', 'plus').replace('−', 'minus').replace('×', 'times').replace('÷', 'divided by');
+}
+
+// One id per math fact. 8 × 7 and 7 × 8 count as the same fact.
+export function factKey(p) {
+  const { op, n, k } = p;
+  if (op === 'add' || op === 'mul') return `${op}|${Math.min(n, k)}|${Math.max(n, k)}`;
+  if (op === 'sub') return `sub|${n + k}|${n}`;
+  return `div|${n * k}|${n}`;
 }
 
 export function makeProblem(op, numbers, min, max, prevText) {
