@@ -33,13 +33,15 @@ export default function App() {
   const [justGot, setJustGot] = useState(null);
   const [, tick] = useState(0);
 
+  const loadAll = async () => {
+    const [s, n] = await Promise.all([loadSettings(), load('kid-name', ''), loadStats()]);
+    setSettings(s);
+    setName(n);
+    setReady(true);
+  };
+
   useEffect(() => {
-    (async () => {
-      const [s, n] = await Promise.all([loadSettings(), load('kid-name', ''), loadStats()]);
-      setSettings(s);
-      setName(n);
-      setReady(true);
-    })();
+    loadAll();
   }, []);
 
   if (!ready) return <Screen />;
@@ -205,6 +207,10 @@ export default function App() {
             tick((x) => x + 1);
           }}
           onBack={goHome}
+          onRestored={async () => {
+            await loadAll();
+            tick((x) => x + 1);
+          }}
           onChangePin={() => {
             setPinFor({ kind: 'change' });
             setScreen('pin');

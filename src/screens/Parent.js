@@ -1,6 +1,7 @@
 // Parent settings: what can be picked, deeper stats, practice tips, and rewards.
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { exportBackup, importBackup } from '../storage';
 import { OPS } from '../problems';
 import { getModes } from '../modes';
 import {
@@ -9,7 +10,11 @@ import {
 import { BackButton, Card, Chips, Screen, SmallButton, ToggleRow, s } from '../ui';
 import BarChart from './BarChart';
 
-export default function Parent({ settings, onSaveSettings, onBack, onPractice, onChangePin }) {
+export default function Parent({ settings, onSaveSettings, onBack, onPractice, onChangePin, onRestored }) {
+  const [backup, setBackup] = useState('');
+  const [backupMsg, setBackupMsg] = useState('');
+  const [restoreCode, setRestoreCode] = useState('');
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [, force] = useState(0);
   const refresh = () => force((x) => x + 1);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -155,6 +160,64 @@ export default function Parent({ settings, onSaveSettings, onBack, onPractice, o
         </Card>
 
         <Card>
+          <Text style={s.h2}>Backup</Text>
+          <Text style={s.body}>
+            Points and stats live only on this device. Safari can erase saved data if the site isn't opened for about a week, so make a backup now and then.
+          </Text>
+          <SmallButton
+            label="Make a backup code"
+            color="#00897B"
+            style={{ marginTop: 10 }}
+            onPress={async () => {
+              const code = await exportBackup();
+              setBackup(code);
+              let copied = false;
+              try {
+                if (Platform.OS === 'web' && navigator.clipboard) {
+                  await navigator.clipboard.writeText(code);
+                  copied = true;
+                }
+              } catch {}
+              setBackupMsg(copied ? 'Copied! Paste it in a note or text it to yourself.' : 'Select the code below and copy it to a note.');
+            }}
+          />
+          {backupMsg ? <Text style={[s.note, { marginTop: 6 }]}>{backupMsg}</Text> : null}
+          {backup ? (
+            <TextInput value={backup} multiline selectTextOnFocus editable={false} style={[st.input, st.code]} />
+          ) : null}
+          <Text style={[s.body, { fontWeight: '800', marginTop: 14 }]}>Restore from a backup</Text>
+          <TextInput
+            value={restoreCode}
+            onChangeText={(t) => {
+              setRestoreCode(t);
+              setConfirmRestore(false);
+            }}
+            placeholder="Paste a backup code here"
+            multiline
+            style={[st.input, st.code]}
+          />
+          <SmallButton
+            label={confirmRestore ? 'Tap again to replace everything on this device' : 'Restore'}
+            color="#C62828"
+            outline={!confirmRestore}
+            disabled={!restoreCode.trim()}
+            style={{ marginTop: 8 }}
+            onPress={async () => {
+              if (!confirmRestore) return setConfirmRestore(true);
+              const ok = await importBackup(restoreCode);
+              setConfirmRestore(false);
+              if (ok) {
+                setRestoreCode('');
+                setBackupMsg('');
+                onRestored();
+              } else {
+                setBackupMsg("That code didn't work. Make sure you pasted the whole thing.");
+              }
+            }}
+          />
+        </Card>
+
+        <Card>
           <Text style={s.h2}>PIN and data</Text>
           <SmallButton label="Change PIN" color="#607D8B" onPress={onChangePin} />
           <Text style={[s.note, { marginVertical: 8 }]}>
@@ -180,5 +243,6 @@ export default function Parent({ settings, onSaveSettings, onBack, onPractice, o
 const st = StyleSheet.create({
   rewardRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 4 },
   input: { borderWidth: 2, borderColor: '#ccc', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, fontSize: 17, backgroundColor: '#fff' },
+  code: { marginTop: 8, minHeight: 70, fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
   factRow: { paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: '#eee' },
 });
