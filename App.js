@@ -112,20 +112,20 @@ function Home({ onPick, name, onName }) {
   );
 }
 
-function Setup({ op, numbers, max, onChange, onNext, onBack }) {
+function Setup({ op, numbers, min, max, onChange, onNext, onBack }) {
   const info = OPS[op];
   const usable = usableNumbers(op, numbers);
   const toggle = (n) => {
     const next = numbers.includes(n) ? numbers.filter((x) => x !== n) : [...numbers, n].sort((a, b) => a - b);
-    onChange(next, max);
+    onChange(next, min, max);
   };
   const all = numbers.length === 10;
   const sampleN = usable[0] ?? 8;
   const example =
-    op === 'add' ? `${sampleN} + 0 up to ${sampleN} + ${max}`
-    : op === 'sub' ? `${sampleN} − ${sampleN} up to ${sampleN + max} − ${sampleN}`
-    : op === 'mul' ? `${sampleN} × 0 up to ${sampleN} × ${max}`
-    : `${0} ÷ ${sampleN} up to ${sampleN * max} ÷ ${sampleN}`;
+    op === 'add' ? `${sampleN} + ${min} up to ${sampleN} + ${max}`
+    : op === 'sub' ? `${sampleN + min} − ${sampleN} up to ${sampleN + max} − ${sampleN}`
+    : op === 'mul' ? `${sampleN} × ${min} up to ${sampleN} × ${max}`
+    : `${sampleN * min} ÷ ${sampleN} up to ${sampleN * max} ÷ ${sampleN}`;
 
   return (
     <Screen>
@@ -153,19 +153,42 @@ function Setup({ op, numbers, max, onChange, onNext, onBack }) {
             );
           })}
         </View>
-        <Pressable onPress={() => onChange(all ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], max)}>
+        <Pressable onPress={() => onChange(all ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], min, max)}>
           <Text style={[styles.link, { color: info.dark }]}>{all ? 'Clear all' : 'Pick all'}</Text>
         </Pressable>
         {op === 'div' ? <Text style={styles.note}>(You can't divide by 0, so 0 is off.)</Text> : null}
 
-        <Text style={styles.label}>How high? <Text style={{ color: info.dark }}>{max}</Text></Text>
+        <Text style={styles.label}>Lowest number: <Text style={{ color: info.dark }}>{min}</Text></Text>
+        <Slider
+          style={{ width: '100%', height: 50 }}
+          minimumValue={0}
+          maximumValue={20}
+          step={1}
+          value={min}
+          onValueChange={(v) => {
+            const lo = Math.round(v);
+            onChange(numbers, lo, Math.max(lo, max));
+          }}
+          minimumTrackTintColor={info.color}
+          maximumTrackTintColor="#ccc"
+          thumbTintColor={info.dark}
+        />
+        <View style={styles.sliderEnds}>
+          <Text style={styles.note}>0</Text>
+          <Text style={styles.note}>20</Text>
+        </View>
+
+        <Text style={styles.label}>Highest number: <Text style={{ color: info.dark }}>{max}</Text></Text>
         <Slider
           style={{ width: '100%', height: 50 }}
           minimumValue={0}
           maximumValue={20}
           step={1}
           value={max}
-          onValueChange={(v) => onChange(numbers, Math.round(v))}
+          onValueChange={(v) => {
+            const hi = Math.round(v);
+            onChange(numbers, Math.min(min, hi), hi);
+          }}
           minimumTrackTintColor={info.color}
           maximumTrackTintColor="#ccc"
           thumbTintColor={info.dark}
@@ -230,10 +253,10 @@ function NumberPad({ onKey, color }) {
   );
 }
 
-function Game({ op, numbers, max, mode, retry, onDone, onQuit }) {
+function Game({ op, numbers, min, max, mode, retry, onDone, onQuit }) {
   const info = OPS[op];
   const total = mode === 'speed' ? Infinity : retry ? retry.length : QUESTIONS_PER_ROUND;
-  const firstProblem = () => (retry ? retry[0] : makeProblem(op, numbers, max));
+  const firstProblem = () => (retry ? retry[0] : makeProblem(op, numbers, min, max));
 
   const [problem, setProblem] = useState(firstProblem);
   const [choices, setChoices] = useState(() => (mode === 'choice' ? makeChoices(problem) : []));
@@ -278,7 +301,7 @@ function Game({ op, numbers, max, mode, retry, onDone, onQuit }) {
   const goNext = () => {
     const s = statsRef.current;
     if (s.asked >= total) return finish();
-    const next = retry ? retry[s.asked] : makeProblem(op, numbers, max, problemRef.current.text);
+    const next = retry ? retry[s.asked] : makeProblem(op, numbers, min, max, problemRef.current.text);
     problemRef.current = next;
     setProblem(next);
     if (mode === 'choice') setChoices(makeChoices(next));
@@ -464,6 +487,7 @@ export default function App() {
   const [screen, setScreen] = useState('home');
   const [op, setOp] = useState('mul');
   const [numbers, setNumbers] = useState(DEFAULT_NUMBERS.mul);
+  const [min, setMin] = useState(0);
   const [max, setMax] = useState(10);
   const [mode, setMode] = useState('standard');
   const [retry, setRetry] = useState(null);
@@ -485,15 +509,17 @@ export default function App() {
     setOp(key);
     const saved = await load(`settings-${key}`, null);
     setNumbers(saved?.numbers ?? DEFAULT_NUMBERS[key]);
+    setMin(saved?.min ?? 0);
     setMax(saved?.max ?? 10);
     setBest(await load(`best-${key}`, 0));
     setScreen('setup');
   };
 
-  const changeSettings = (nums, m) => {
+  const changeSettings = (nums, lo, hi) => {
     setNumbers(nums);
-    setMax(m);
-    save(`settings-${op}`, { numbers: nums, max: m });
+    setMin(lo);
+    setMax(hi);
+    save(`settings-${op}`, { numbers: nums, min: lo, max: hi });
   };
 
   const startGame = (m, retryList = null) => {
@@ -522,6 +548,7 @@ export default function App() {
       <Setup
         op={op}
         numbers={numbers}
+        min={min}
         max={max}
         onChange={changeSettings}
         onNext={() => setScreen('mode')}
@@ -535,6 +562,7 @@ export default function App() {
         key={gameKey}
         op={op}
         numbers={numbers}
+        min={min}
         max={max}
         mode={mode}
         retry={retry}

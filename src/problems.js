@@ -1,6 +1,6 @@
 // Builds math problems for Tate.
 // "numbers" = the facts he is working on (like the 8s).
-// "max" = how high the other number goes (slider, 0 to 20).
+// "min" and "max" = the range for the other number (sliders, 0 to 20).
 
 export const OPS = {
   add: { label: 'Adding', symbol: '+', color: '#43A047', dark: '#2E7D32' },
@@ -16,7 +16,6 @@ export const DEFAULT_NUMBERS = {
   div: [2],
 };
 
-const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export function usableNumbers(op, numbers) {
@@ -24,9 +23,23 @@ export function usableNumbers(op, numbers) {
   return op === 'div' ? numbers.filter((n) => n !== 0) : numbers;
 }
 
-function buildOne(op, numbers, max) {
-  const n = pick(usableNumbers(op, numbers));
-  const k = randInt(0, max);
+// A shuffled "deck" of every fact in the range, so each one comes up
+// before any repeats (better for memory than pure random).
+let deck = [];
+let deckKey = '';
+function drawFact(op, numbers, min, max) {
+  const key = `${op}|${numbers.join(',')}|${min}|${max}`;
+  if (key !== deckKey || deck.length === 0) {
+    deckKey = key;
+    const all = [];
+    for (const n of usableNumbers(op, numbers)) for (let k = Math.min(min, max); k <= max; k++) all.push([n, k]);
+    deck = shuffle(all);
+  }
+  return deck.pop();
+}
+
+function buildOne(op, numbers, min, max) {
+  const [n, k] = drawFact(op, numbers, min, max);
   const flip = Math.random() < 0.5;
   switch (op) {
     case 'add':
@@ -42,10 +55,10 @@ function buildOne(op, numbers, max) {
   }
 }
 
-export function makeProblem(op, numbers, max, prevText) {
-  let p = buildOne(op, numbers, max);
+export function makeProblem(op, numbers, min, max, prevText) {
+  let p = buildOne(op, numbers, min, max);
   // Try not to ask the exact same thing twice in a row.
-  for (let i = 0; i < 6 && p.text === prevText; i++) p = buildOne(op, numbers, max);
+  for (let i = 0; i < 6 && p.text === prevText; i++) p = buildOne(op, numbers, min, max);
   return p;
 }
 
