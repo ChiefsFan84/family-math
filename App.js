@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import Slider from '@react-native-community/slider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   OPS, DEFAULT_NUMBERS, usableNumbers, makeProblem, makeChoices, goodMsg, tryMsg,
 } from './src/problems';
 import { voiceSupported, startListening } from './src/voice';
+import RangeSlider from './src/RangeSlider';
 
 const QUESTIONS_PER_ROUND = 10;
 const SPEED_SECONDS = 60;
@@ -153,50 +153,34 @@ function Setup({ op, numbers, min, max, onChange, onNext, onBack }) {
             );
           })}
         </View>
-        <Pressable onPress={() => onChange(all ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], min, max)}>
-          <Text style={[styles.link, { color: info.dark }]}>{all ? 'Clear all' : 'Pick all'}</Text>
-        </Pressable>
+        <View style={styles.allRow}>
+          <Pressable
+            onPress={() => onChange([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], min, max)}
+            style={[styles.allBtn, { borderColor: info.color, backgroundColor: all ? info.color : '#fff' }]}
+          >
+            <Text style={[styles.allBtnText, { color: all ? '#fff' : info.dark }]}>Select all</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onChange([], min, max)}
+            style={[styles.allBtn, { borderColor: info.color, backgroundColor: '#fff' }]}
+          >
+            <Text style={[styles.allBtnText, { color: info.dark }]}>Unselect all</Text>
+          </Pressable>
+        </View>
         {op === 'div' ? <Text style={styles.note}>(You can't divide by 0, so 0 is off.)</Text> : null}
 
-        <Text style={styles.label}>Lowest number: <Text style={{ color: info.dark }}>{min}</Text></Text>
-        <Slider
-          style={{ width: '100%', height: 50 }}
-          minimumValue={0}
-          maximumValue={20}
-          step={1}
-          value={min}
-          onValueChange={(v) => {
-            const lo = Math.round(v);
-            onChange(numbers, lo, Math.max(lo, max));
-          }}
-          minimumTrackTintColor={info.color}
-          maximumTrackTintColor="#ccc"
-          thumbTintColor={info.dark}
+        <Text style={styles.label}>
+          Numbers from <Text style={{ color: info.dark }}>{min}</Text> to <Text style={{ color: info.dark }}>{max}</Text>
+        </Text>
+        <RangeSlider
+          min={0}
+          max={20}
+          low={min}
+          high={max}
+          color={info.color}
+          dark={info.dark}
+          onChange={(lo, hi) => onChange(numbers, lo, hi)}
         />
-        <View style={styles.sliderEnds}>
-          <Text style={styles.note}>0</Text>
-          <Text style={styles.note}>20</Text>
-        </View>
-
-        <Text style={styles.label}>Highest number: <Text style={{ color: info.dark }}>{max}</Text></Text>
-        <Slider
-          style={{ width: '100%', height: 50 }}
-          minimumValue={0}
-          maximumValue={20}
-          step={1}
-          value={max}
-          onValueChange={(v) => {
-            const hi = Math.round(v);
-            onChange(numbers, Math.min(min, hi), hi);
-          }}
-          minimumTrackTintColor={info.color}
-          maximumTrackTintColor="#ccc"
-          thumbTintColor={info.dark}
-        />
-        <View style={styles.sliderEnds}>
-          <Text style={styles.note}>0</Text>
-          <Text style={styles.note}>20</Text>
-        </View>
         {usable.length > 0 ? <Text style={styles.example}>Like {example}</Text> : null}
 
         <BigButton
@@ -615,6 +599,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', color: '#333', marginBottom: 18, textAlign: 'center' },
   label: { fontSize: 22, fontWeight: '700', color: '#333', marginTop: 18, marginBottom: 10 },
   note: { fontSize: 16, color: '#666', textAlign: 'center' },
+  allRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  allBtn: { width: '48%', borderWidth: 3, borderRadius: 14, paddingVertical: 10, alignItems: 'center' },
+  allBtnText: { fontSize: 18, fontWeight: '800' },
   link: { fontSize: 18, fontWeight: '700', textAlign: 'right', marginTop: 4, textDecorationLine: 'underline' },
   example: { fontSize: 18, color: '#444', textAlign: 'center', marginTop: 8, fontStyle: 'italic' },
   bigBtn: {
