@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   ops: { add: true, sub: true, mul: true, div: true },
   modes: { standard: true, speed: true, choice: true, listen: true },
   roundLength: 10,
+  dailyGoal: 30,
   speedSeconds: 60,
   rewards: [
     { id: 'r1', name: '15 minutes of screen time', cost: 50 },

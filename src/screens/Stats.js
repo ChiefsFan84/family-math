@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { OPS } from '../problems';
-import { getStats, lastDays, opSummary, trickyList, formatMinutes, dayKey } from '../stats';
+import { getStats, lastDays, opSummary, trickyList, formatMinutes, dayKey, streakDays } from '../stats';
 import { BigButton, BackButton, Card, Screen, s } from '../ui';
 import BarChart from './BarChart';
 
@@ -20,7 +20,7 @@ export default function Stats({ onBack, onTricky }) {
 
         <View style={st.tiles}>
           <Tile big={String(data.points)} small="points" />
-          <Tile big={String(today.right)} small="right today" />
+          <Tile big={`🔥 ${streakDays()}`} small="day streak" />
           <Tile big={formatMinutes(today.seconds)} small="today" />
         </View>
 

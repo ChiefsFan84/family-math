@@ -153,6 +153,8 @@ export default function Parent({ settings, onSaveSettings, onBack, onPractice, o
           {Object.entries(modes).map(([key, m]) => (
             <ToggleRow key={key} label={m.label} on={settings.modes[key]} onPress={() => flip('modes', key)} color={m.color} />
           ))}
+          <Text style={s.h2}>Daily goal (right answers)</Text>
+          <Chips options={[10, 20, 30, 50]} value={settings.dailyGoal} onPick={(v) => update({ dailyGoal: v })} color="#E65100" />
           <Text style={s.h2}>Problems per game</Text>
           <Chips options={[5, 10, 15, 20]} value={settings.roundLength} onPick={(v) => update({ roundLength: v })} />
           <Text style={s.h2}>Speed game timer</Text>

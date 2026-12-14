@@ -51,7 +51,7 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
 
   const problemRef = useRef(problem);
   const lockRef = useRef(false);
-  const statsRef = useRef({ asked: 0, right: 0, missed: [] });
+  const statsRef = useRef({ asked: 0, right: 0, missed: [], goalBonus: 0 });
   const doneRef = useRef(false);
   const timersRef = useRef([]);
   const voiceRef = useRef(null);
@@ -104,7 +104,7 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
     if (doneRef.current) return;
     doneRef.current = true;
     const st2 = statsRef.current;
-    onDone({ asked: st2.asked, right: st2.right, missed: st2.missed, mode });
+    onDone({ asked: st2.asked, right: st2.right, missed: st2.missed, mode, goalBonus: st2.goalBonus });
   };
 
   // Speed mode clock
@@ -143,8 +143,9 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
     voiceRef.current?.consume();
     const p = problemRef.current;
     const ok = value === p.answer;
-    recordAnswer(p, ok, Date.now() - shownAtRef.current);
+    const goalBonus = recordAnswer(p, ok, Date.now() - shownAtRef.current);
     const st2 = statsRef.current;
+    if (goalBonus) st2.goalBonus = goalBonus;
     st2.asked += 1;
     if (ok) {
       st2.right += 1;
@@ -154,7 +155,11 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
       setStreak(0);
     }
     setScore({ asked: st2.asked, right: st2.right });
-    setFeedback({ ok, text: ok ? goodMsg() : `${tryMsg()}  ${p.text} = ${p.answer}`, picked: value });
+    setFeedback({
+      ok,
+      text: goalBonus ? `🎯 Daily goal done! +${goalBonus}` : ok ? goodMsg() : `${tryMsg()}  ${p.text} = ${p.answer}`,
+      picked: value,
+    });
 
     if (listen) {
       // Say the result, then move on once it is done talking.

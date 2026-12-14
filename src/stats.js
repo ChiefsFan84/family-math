@@ -6,7 +6,13 @@ import { factKey, OPS } from './problems';
 const KEY = 'stats-v1';
 const MAX_MS = 30000; // a question counts for at most 30 seconds of practice time
 
-export const POINTS = { right: 1, finishRound: 3, perfectRound: 5, newRecord: 5 };
+export const POINTS = { right: 1, finishRound: 3, perfectRound: 5, newRecord: 5, dailyGoal: 5 };
+
+let dailyGoal = 30;
+export const setDailyGoal = (g) => {
+  dailyGoal = g;
+};
+export const getDailyGoal = () => dailyGoal;
 
 const empty = () => ({
   facts: {}, // factKey -> { p, right, wrong, ms, recent: [1,0,...] }
@@ -35,6 +41,7 @@ export function dayKey(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
+// Returns the bonus points if this answer hit today's goal, else 0.
 export function recordAnswer(p, ok, ms) {
   const key = factKey(p);
   const f = data.facts[key] || { p: { op: p.op, n: p.n, k: p.k, text: p.text, answer: p.answer }, right: 0, wrong: 0, ms: 0, recent: [] };
@@ -53,11 +60,38 @@ export function recordAnswer(p, ok, ms) {
   data.days[dk] = d;
   data.seconds += t / 1000;
 
+  let goalBonus = 0;
   if (ok) {
     data.points += POINTS.right;
     data.earned += POINTS.right;
+    if (!d.goalMet && d.right >= dailyGoal) {
+      d.goalMet = true;
+      // 5 for the goal, plus 1 for each day of the streak (up to 7 more).
+      goalBonus = POINTS.dailyGoal + Math.min(7, streakDays() - 1);
+      data.points += goalBonus;
+      data.earned += goalBonus;
+    }
   }
   persist();
+  return goalBonus;
+}
+
+// Days in a row the daily goal was met. Today counts once it's met;
+// if today isn't met yet, the streak from yesterday still stands.
+export function streakDays() {
+  let count = 0;
+  const d = new Date();
+  if (!(data.days[dayKey(d)] || {}).goalMet) d.setDate(d.getDate() - 1);
+  while ((data.days[dayKey(d)] || {}).goalMet) {
+    count += 1;
+    d.setDate(d.getDate() - 1);
+  }
+  return count;
+}
+
+export function todayProgress() {
+  const t = data.days[dayKey()] || { right: 0 };
+  return { right: t.right, goal: dailyGoal, met: !!t.goalMet };
 }
 
 // Bonus points at the end of a round. Returns the bonus.

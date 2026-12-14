@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { OPS } from '../problems';
 import { BigButton, Screen, s } from '../ui';
 
-export default function Results({ op, result, best, newBest, earned, onAgain, onRetryMissed, onHome }) {
+export default function Results({ op, result, best, newBest, earned, streak, onAgain, onRetryMissed, onHome }) {
   const { asked, right, missed, mode } = result;
   const pct = asked ? right / asked : 0;
   const stars = mode === 'speed' ? Math.min(3, Math.floor(right / 8)) : pct >= 0.9 ? 3 : pct >= 0.7 ? 2 : pct > 0 ? 1 : 0;
@@ -22,6 +22,7 @@ export default function Results({ op, result, best, newBest, earned, onAgain, on
           {right} {mode === 'speed' ? 'right' : `out of ${asked}`}
         </Text>
         {earned > 0 ? <Text style={st.earned}>+{earned} points! ⭐</Text> : null}
+        {result.goalBonus ? <Text style={st.goal}>🎯 You hit today's goal! 🔥 {streak}-day streak</Text> : null}
         {mode === 'speed' && best && OPS[op] ? <Text style={s.note}>Best {OPS[op].label.toLowerCase()} score: {best}</Text> : null}
 
         {missed.length > 0 ? (
@@ -48,6 +49,7 @@ export default function Results({ op, result, best, newBest, earned, onAgain, on
 const st = StyleSheet.create({
   stars: { fontSize: 50, marginBottom: 6 },
   bigScore: { fontSize: 40, fontWeight: '900', color: '#333', marginBottom: 6 },
+  goal: { fontSize: 20, fontWeight: '800', color: '#E65100', marginBottom: 10, textAlign: 'center' },
   earned: { fontSize: 24, fontWeight: '900', color: '#B8860B', marginBottom: 10 },
   missedBox: { width: '100%', backgroundColor: '#fff', borderRadius: 18, padding: 16, marginBottom: 12 },
   missed: { fontSize: 26, fontWeight: '700', color: '#C62828', textAlign: 'center', marginVertical: 2 },

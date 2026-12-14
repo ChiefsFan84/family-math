@@ -48,6 +48,7 @@ export default function Rewards({ settings, onBack, onCashIn, justGot }) {
           <Text style={s.body}>⭐ {POINTS.finishRound} for finishing a game</Text>
           <Text style={s.body}>⭐ {POINTS.perfectRound} more for a perfect game</Text>
           <Text style={s.body}>⭐ {POINTS.newRecord} for a new Speed record</Text>
+          <Text style={s.body}>🎯 {POINTS.dailyGoal} for hitting today's goal, plus 1 for each day of your 🔥 streak</Text>
         </Card>
       </ScrollView>
     </Screen>

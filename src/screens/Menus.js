@@ -5,7 +5,7 @@ import { getModes } from '../modes';
 import RangeSlider from '../RangeSlider';
 import { BigButton, BackButton, Screen, SmallButton, s } from '../ui';
 
-export function Home({ name, onName, settings, points, trickyCount, onPick, onTricky, onStats, onRewards, onParent }) {
+export function Home({ name, onName, settings, points, today, streak, trickyCount, onPick, onTricky, onStats, onRewards, onParent }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const askName = name === '' || editing;
@@ -41,6 +41,19 @@ export function Home({ name, onName, settings, points, trickyCount, onPick, onTr
             </Pressable>
           </View>
         )}
+        {!askName ? (
+          <View style={st.goalBox}>
+            <View style={s.row}>
+              <Text style={st.goalText}>
+                {today.met ? "🎯 Today's goal: done! 🎉" : `🎯 Today's goal: ${today.right} of ${today.goal}`}
+              </Text>
+              <Text style={st.goalText}>{streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}` : ''}</Text>
+            </View>
+            <View style={st.goalBg}>
+              <View style={[st.goalFill, { width: `${Math.min(100, (today.right / Math.max(1, today.goal)) * 100)}%` }]} />
+            </View>
+          </View>
+        ) : null}
         <Text style={[s.title, { marginTop: 10 }]}>What do you want to practice?</Text>
         {ops.map(([key, op]) => (
           <BigButton key={key} label={`${op.symbol}  ${op.label}`} color={op.color} onPress={() => onPick(key)} textStyle={{ fontSize: 30 }} />
@@ -157,6 +170,10 @@ const st = StyleSheet.create({
   nameInput: { fontSize: 28, borderWidth: 3, borderColor: '#FB8C00', borderRadius: 14, padding: 12, marginBottom: 8, backgroundColor: '#fff' },
   points: { backgroundColor: '#FFE082', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14 },
   pointsText: { fontSize: 22, fontWeight: '900', color: '#6D4C00' },
+  goalBox: { backgroundColor: '#fff', borderRadius: 16, padding: 12, marginTop: 10 },
+  goalText: { fontSize: 17, fontWeight: '800', color: '#E65100' },
+  goalBg: { height: 14, borderRadius: 7, backgroundColor: '#FFE0B2', marginTop: 6, overflow: 'hidden' },
+  goalFill: { height: 14, borderRadius: 7, backgroundColor: '#FB8C00' },
   bottomRow: { flexDirection: 'row' },
   parent: { alignSelf: 'center', marginTop: 18, padding: 8 },
   parentText: { fontSize: 16, color: '#888', fontWeight: '700' },

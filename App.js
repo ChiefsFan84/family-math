@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_NUMBERS } from './src/problems';
 import { load, save } from './src/storage';
 import { loadSettings, saveSettings } from './src/settings';
-import { loadStats, getStats, recordRound, trickyList, redeem } from './src/stats';
+import { loadStats, getStats, recordRound, trickyList, redeem, setDailyGoal, streakDays, todayProgress } from './src/stats';
 import { Screen } from './src/ui';
 import { Home, Setup, ModePick } from './src/screens/Menus';
 import Game from './src/screens/Game';
@@ -36,6 +36,7 @@ export default function App() {
   const loadAll = async () => {
     const [s, n] = await Promise.all([loadSettings(), load('kid-name', ''), loadStats()]);
     setSettings(s);
+    setDailyGoal(s.dailyGoal);
     setName(n);
     setReady(true);
   };
@@ -48,6 +49,7 @@ export default function App() {
 
   const updateSettings = (s) => {
     setSettings(s);
+    setDailyGoal(s.dailyGoal);
     saveSettings(s);
   };
 
@@ -96,7 +98,7 @@ export default function App() {
       save(`best-${op}`, r.right);
     }
     const bonus = recordRound({ ...r, newRecord: isNew });
-    setEarned(r.right + bonus);
+    setEarned(r.right + bonus + (r.goalBonus || 0));
     setNewBest(isNew);
     setResult(r);
     setScreen('results');
@@ -118,6 +120,8 @@ export default function App() {
           }}
           settings={settings}
           points={getStats().points}
+          today={todayProgress()}
+          streak={streakDays()}
           trickyCount={trickyList(10).length}
           onPick={pickOp}
           onTricky={startTricky}
@@ -158,6 +162,7 @@ export default function App() {
           best={best}
           newBest={newBest}
           earned={earned}
+          streak={streakDays()}
           onAgain={() => (source === 'tricky' ? startTricky() : startGame(mode, source === 'missed' ? retry : null, source))}
           onRetryMissed={() => startGame(mode === 'choice' || mode === 'listen' ? mode : 'standard', result.missed, 'missed')}
           onHome={goHome}
