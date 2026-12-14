@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Family Math",
+    "slug": "tate-math",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Family Math",
+      "shortName": "Math",
+      "themeColor": "#FB8C00",
+      "backgroundColor": "#FFF8E7"
+    },
+    "backgroundColor": "#FFF8E7",
+    "experiments": {
+      "baseUrl": "/family-math"
+    }
+  }
+}
