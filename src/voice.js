@@ -70,7 +70,7 @@ export function parseNumber(text) {
 // is talking, because on iPhone the speaker and the mic can't share well.
 // Each resume makes a fresh recognizer, which iPhone Safari handles better.
 // onHeard(number, isFinal). onState('on' | 'off' | 'blocked').
-export function createListener(onHeard, onState) {
+export function createListener(onHeard, onState, onActivity) {
   let rec = null;
   let wanted = false;
   let words = [];
@@ -98,6 +98,7 @@ export function createListener(onHeard, onState) {
     r.onresult = (e) => {
       if (rec !== r) return;
       fails = 0;
+      onActivity && onActivity();
       let full = '';
       for (let i = 0; i < e.results.length; i++) full += ' ' + e.results[i][0].transcript;
       words = full.trim().split(/\s+/).filter(Boolean);
@@ -152,6 +153,20 @@ export function createListener(onHeard, onState) {
       }
       onState && onState('off');
     },
+    // Stop and start fresh right away. Call this from a tap: iPhone needs a tap to restart the mic.
+    restart: () => {
+      const r = rec;
+      rec = null;
+      if (r) {
+        try {
+          r.abort ? r.abort() : r.stop();
+        } catch (_) {}
+      }
+      wanted = true;
+      fails = 0;
+      begin();
+    },
+    running: () => !!rec,
     consume: () => {
       usedWords = words.length;
     },

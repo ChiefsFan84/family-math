@@ -58,6 +58,8 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
   const shownAtRef = useRef(Date.now());
   const speakingRef = useRef(0);
   const listenerRef = useRef(null);
+  const heardRef = useRef(false);
+  const [needTap, setNeedTap] = useState(false);
 
   useEffect(
     () => () => {
@@ -70,8 +72,7 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
 
   // ----- reading out loud (Listen mode) -----
   const say = (text, after) => {
-    // Turn the mic off while the app talks. On iPhone they fight over the audio.
-    listenerRef.current?.pause();
+    // The mic keeps running while the app talks. Anything it hears then is ignored.
     speakingRef.current += 1;
     setSpeaking(true);
     let ended = false;
@@ -92,19 +93,32 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
   };
 
   const sayProblem = (p) => {
+    setNeedTap(false);
     say(spokenText(p), () => {
       shownAtRef.current = Date.now();
-      // Done talking: turn the mic back on for his answer.
-      if (!lockRef.current && speakingRef.current === 0) listenerRef.current?.resume();
+      heardRef.current = false;
+      const l = listenerRef.current;
+      if (!l || lockRef.current || speakingRef.current > 0) return;
+      if (!l.running()) l.resume(); // works on most browsers; iPhone may need the tap button
+      // If the mic hears nothing for a while, offer the tap button.
+      const asked = problemRef.current;
+      timersRef.current.push(
+        setTimeout(() => {
+          if (problemRef.current === asked && !heardRef.current && !lockRef.current) setNeedTap(true);
+        }, 5000)
+      );
     });
   };
 
   const startListenMode = () => {
     setStarted(true);
     if (canTalk && !listenerRef.current) {
-      const l = createListener(onVoice, setVoiceState);
+      const l = createListener(onVoice, setVoiceState, () => {
+        if (speakingRef.current === 0) heardRef.current = true;
+      });
       listenerRef.current = l;
       voiceRef.current = l;
+      l.resume(); // start the mic right from the tap, which iPhone requires
     }
     shownAtRef.current = Date.now();
     sayProblem(problemRef.current); // called right from the tap so phones allow the sound
@@ -278,12 +292,19 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
           <View style={[st.mic, { backgroundColor: '#999' }]}>
             <Text style={st.micText}>👂 Listen...</Text>
           </View>
-        ) : voiceState === 'on' ? (
+        ) : voiceState === 'on' && !needTap ? (
           <View style={[st.mic, { backgroundColor: '#E53935' }]}>
             <Text style={st.micText}>🎤 Listening... say the answer</Text>
           </View>
         ) : (
-          <Pressable onPress={() => listenerRef.current?.resume()} style={[st.mic, { backgroundColor: '#2E7D32', paddingVertical: 22 }]}>
+          <Pressable
+            onPress={() => {
+              setNeedTap(false);
+              heardRef.current = false;
+              listenerRef.current?.restart();
+            }}
+            style={[st.mic, { backgroundColor: '#2E7D32', paddingVertical: 26 }]}
+          >
             <Text style={[st.micText, { fontSize: 22 }]}>🎤 Tap here, then say the answer</Text>
           </Pressable>
         )
