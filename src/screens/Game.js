@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { OPS, makeProblem, makeChoices, goodMsg, tryMsg, spokenText } from '../problems';
-import { voiceSupported, startListening } from '../voice';
+import { voiceSupported, startListening, createListener } from '../voice';
 import { recordAnswer } from '../stats';
 import { BigButton, BackButton, Screen, s } from '../ui';
 
@@ -57,17 +57,21 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
   const voiceRef = useRef(null);
   const shownAtRef = useRef(Date.now());
   const speakingRef = useRef(0);
+  const listenerRef = useRef(null);
 
   useEffect(
     () => () => {
       timersRef.current.forEach(clearTimeout);
       if (listen) Speech.stop();
+      listenerRef.current?.pause();
     },
     []
   );
 
   // ----- reading out loud (Listen mode) -----
   const say = (text, after) => {
+    // Turn the mic off while the app talks. On iPhone they fight over the audio.
+    listenerRef.current?.pause();
     speakingRef.current += 1;
     setSpeaking(true);
     let ended = false;
@@ -90,12 +94,18 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
   const sayProblem = (p) => {
     say(spokenText(p), () => {
       shownAtRef.current = Date.now();
+      // Done talking: turn the mic back on for his answer.
+      if (!lockRef.current && speakingRef.current === 0) listenerRef.current?.resume();
     });
   };
 
   const startListenMode = () => {
     setStarted(true);
-    if (canTalk) setVoiceOn(true);
+    if (canTalk && !listenerRef.current) {
+      const l = createListener(onVoice, setVoiceState);
+      listenerRef.current = l;
+      voiceRef.current = l;
+    }
     shownAtRef.current = Date.now();
     sayProblem(problemRef.current); // called right from the tap so phones allow the sound
   };
@@ -182,13 +192,15 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
   };
 
   // Voice answers (web only)
+  function onVoice(num, isFinal) {
+    if (lockRef.current || speakingRef.current > 0) return;
+    setInput(String(num));
+    if (num === problemRef.current.answer || isFinal) submit(num);
+  }
+
   useEffect(() => {
     if (!voiceOn) return;
-    const voice = startListening((num, isFinal) => {
-      if (lockRef.current || speakingRef.current > 0) return;
-      setInput(String(num));
-      if (num === problemRef.current.answer || isFinal) submit(num);
-    }, setVoiceState);
+    const voice = startListening(onVoice, setVoiceState);
     voiceRef.current = voice;
     return () => {
       voice.stop();
@@ -262,9 +274,19 @@ export default function Game({ op, numbers, min, max, mode, retry, settings, onD
         <BigButton label="🔊 Say it again" color="#6D4C41" onPress={() => !lockRef.current && sayProblem(problemRef.current)} />
       ) : null}
       {listen && canTalk && !micBlocked ? (
-        <View style={[st.mic, { backgroundColor: speaking ? '#999' : '#E53935' }]}>
-          <Text style={st.micText}>{speaking ? '👂 Listen...' : '🎤 Your turn! Say the answer'}</Text>
-        </View>
+        speaking || feedback ? (
+          <View style={[st.mic, { backgroundColor: '#999' }]}>
+            <Text style={st.micText}>👂 Listen...</Text>
+          </View>
+        ) : voiceState === 'on' ? (
+          <View style={[st.mic, { backgroundColor: '#E53935' }]}>
+            <Text style={st.micText}>🎤 Listening... say the answer</Text>
+          </View>
+        ) : (
+          <Pressable onPress={() => listenerRef.current?.resume()} style={[st.mic, { backgroundColor: '#2E7D32', paddingVertical: 22 }]}>
+            <Text style={[st.micText, { fontSize: 22 }]}>🎤 Tap here, then say the answer</Text>
+          </Pressable>
+        )
       ) : null}
 
       {mode === 'choice' ? (

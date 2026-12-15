@@ -66,55 +66,101 @@ export function parseNumber(text) {
   return groups.length ? groups[groups.length - 1].value : null;
 }
 
-// Listens until stop() is called. Calls onHeard(number, isFinal).
-// Returns { stop, consume }. Call consume() after an answer is used, so the
-// words already heard are not counted again on the next problem.
-// (Safari keeps adding to one long transcript, so we count words instead of
-// trusting result numbers.)
-export function startListening(onHeard, onState) {
-  const Rec = getRecognizer();
-  if (!Rec) return { stop: () => {}, consume: () => {} };
-  let active = true;
-  let words = []; // every word heard in this listening session
-  let usedWords = 0; // how many of those words are already used up
-  const rec = new Rec();
-  rec.lang = 'en-US';
-  rec.continuous = true;
-  rec.interimResults = true;
-  rec.onresult = (e) => {
-    let full = '';
-    for (let i = 0; i < e.results.length; i++) full += ' ' + e.results[i][0].transcript;
-    words = full.trim().split(/\s+/).filter(Boolean);
-    const fresh = words.slice(usedWords).join(' ');
-    if (!fresh) return;
-    const num = parseNumber(fresh);
-    const last = e.results[e.results.length - 1];
-    if (num !== null) onHeard(num, last.isFinal);
-  };
-  rec.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      active = false;
-      onState && onState('blocked');
-    }
-  };
-  rec.onend = () => {
-    // Browsers stop listening after a pause, so start again with a clean slate.
+// A mic that can be paused and resumed. Listen mode pauses it while the app
+// is talking, because on iPhone the speaker and the mic can't share well.
+// Each resume makes a fresh recognizer, which iPhone Safari handles better.
+// onHeard(number, isFinal). onState('on' | 'off' | 'blocked').
+export function createListener(onHeard, onState) {
+  let rec = null;
+  let wanted = false;
+  let words = [];
+  let usedWords = 0;
+  let fails = 0;
+
+  const begin = () => {
+    const Rec = getRecognizer();
+    if (!Rec) return;
+    const r = new Rec();
+    rec = r;
     words = [];
     usedWords = 0;
-    if (active) {
-      try { rec.start(); } catch (_) {}
-    } else {
+    let gotAudio = false;
+    r.lang = 'en-US';
+    r.continuous = true;
+    r.interimResults = true;
+    r.onstart = () => {
+      if (rec === r) onState && onState('on');
+    };
+    r.onaudiostart = () => {
+      gotAudio = true;
+      fails = 0;
+    };
+    r.onresult = (e) => {
+      if (rec !== r) return;
+      fails = 0;
+      let full = '';
+      for (let i = 0; i < e.results.length; i++) full += ' ' + e.results[i][0].transcript;
+      words = full.trim().split(/\s+/).filter(Boolean);
+      const fresh = words.slice(usedWords).join(' ');
+      if (!fresh) return;
+      const num = parseNumber(fresh);
+      const last = e.results[e.results.length - 1];
+      if (num !== null) onHeard(num, last.isFinal);
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        wanted = false;
+        onState && onState('blocked');
+      }
+    };
+    r.onend = () => {
+      if (rec !== r) return;
+      rec = null;
+      if (!gotAudio) fails += 1;
+      if (wanted && fails < 3) {
+        // Browsers stop listening after a pause, so start again.
+        setTimeout(() => {
+          if (wanted && !rec) begin();
+        }, 250);
+      } else {
+        wanted = false;
+        onState && onState('off');
+      }
+    };
+    try {
+      r.start();
+    } catch (_) {
+      rec = null;
       onState && onState('off');
     }
   };
-  try { rec.start(); onState && onState('on'); } catch (_) { onState && onState('blocked'); }
+
   return {
-    stop: () => {
-      active = false;
-      try { rec.stop(); } catch (_) {}
+    resume: () => {
+      wanted = true;
+      fails = 0;
+      if (!rec) begin();
+    },
+    pause: () => {
+      wanted = false;
+      const r = rec;
+      rec = null;
+      if (r) {
+        try {
+          r.abort ? r.abort() : r.stop();
+        } catch (_) {}
+      }
+      onState && onState('off');
     },
     consume: () => {
       usedWords = words.length;
     },
   };
+}
+
+// Always-on mic (used by the "Tap to talk" button). Returns { stop, consume }.
+export function startListening(onHeard, onState) {
+  const l = createListener(onHeard, onState);
+  l.resume();
+  return { stop: l.pause, consume: l.consume };
 }
